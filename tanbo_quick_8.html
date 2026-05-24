@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="田んぼ記録">
+<title>田んぼ記録</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{width:100%;overflow-x:hidden;}
+body{font-family:'Hiragino Sans','ヒラギノ角ゴ ProN',sans-serif;background:#f0f7f2;color:#1a2e1e;min-height:100vh;}
+
+/* ヘッダー */
+.hdr{background:linear-gradient(135deg,#2d6a4f,#40916c);padding:14px 16px 12px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 2px 10px rgba(45,106,79,.25);}
+.hdr-title{font-size:18px;font-weight:900;color:#fff;letter-spacing:.04em;}
+.hdr-title span{color:#d8f3dc;}
+.hdr-clock{font-size:15px;font-weight:700;color:#d8f3dc;font-variant-numeric:tabular-nums;letter-spacing:.06em;}
+
+/* タブ */
+.tabs{display:flex;background:#fff;border-bottom:2px solid #c8e6c9;position:sticky;top:48px;z-index:90;}
+.tab{flex:1;padding:12px 4px;text-align:center;font-size:13px;font-weight:700;color:#6b8f71;cursor:pointer;border-bottom:3px solid transparent;transition:all .2s;user-select:none;}
+.tab.active{color:#2d6a4f;border-bottom-color:#2d6a4f;}
+
+.page{display:none;padding:14px;}
+.page.active{display:block;}
+
+/* カード */
+.card{background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;border:1px solid #c8e6c9;box-shadow:0 2px 10px rgba(45,106,79,.08);}
+.card-title{font-size:12px;font-weight:900;color:#2d6a4f;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px;}
+
+/* タイマー */
+.big-clock{
+  font-size:clamp(52px,16vw,72px);
+  font-weight:900;text-align:center;
+  font-variant-numeric:tabular-nums;
+  color:#2d6a4f;line-height:1;
+  margin-bottom:4px;transition:color .3s;
+  display:block;width:100%;
+}
+.big-clock.running{color:#e76f51;}
+.timer-label{text-align:center;font-size:11px;font-weight:700;color:#6b8f71;letter-spacing:.1em;margin-bottom:6px;}
+.timer-label.running{color:#e76f51;}
+.timer-info{
+  background:#fff4f0;border:1px solid #f4a261;border-radius:10px;
+  padding:8px 12px;margin-bottom:14px;
+  font-size:12px;font-weight:700;color:#c05621;
+  display:flex;align-items:center;gap:8px;
+}
+.pulse{width:8px;height:8px;border-radius:50%;background:#e76f51;animation:blink 1.2s infinite;flex-shrink:0;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.hidden{display:none!important;}
+
+/* フォーム */
+.form-label{font-size:11px;font-weight:900;color:#2d6a4f;letter-spacing:.08em;display:block;margin-bottom:5px;}
+.form-input{
+  width:100%;background:#f4faf5;border:1.5px solid #c8e6c9;
+  border-radius:11px;color:#1a2e1e;font-size:16px;
+  font-family:inherit;padding:13px 14px;
+  appearance:none;-webkit-appearance:none;outline:none;
+  transition:border-color .2s;
+}
+.form-input:focus{border-color:#40916c;background:#fff;}
+.form-input::placeholder{color:#a5c8b0;}
+.form-input:disabled{background:#e8f5e9;color:#6b8f71;opacity:.8;}
+.sel-wrap{position:relative;}
+.sel-wrap::after{content:'▾';position:absolute;right:13px;top:50%;transform:translateY(-50%);color:#40916c;pointer-events:none;font-size:16px;}
+.mb{margin-bottom:11px;}
+
+/* 作業員チップ */
+.worker-grid{display:flex;flex-wrap:wrap;gap:7px;min-height:38px;}
+.wchip{
+  padding:9px 16px;border-radius:20px;font-size:14px;font-weight:700;
+  cursor:pointer;border:2px solid #c8e6c9;background:#f4faf5;color:#6b8f71;
+  transition:all .15s;user-select:none;-webkit-user-select:none;
+}
+.wchip.sel{background:#2d6a4f;color:#fff;border-color:#2d6a4f;}
+.wchip.locked{opacity:.5;pointer-events:none;}
+.sel-info{font-size:11px;color:#6b8f71;font-weight:700;margin-top:6px;}
+
+/* ボタン */
+.btn-go{
+  width:100%;padding:20px;border:none;border-radius:14px;
+  font-size:22px;font-weight:900;font-family:inherit;
+  cursor:pointer;letter-spacing:.05em;transition:all .15s;
+  background:linear-gradient(135deg,#2d6a4f,#40916c);
+  color:#fff;box-shadow:0 5px 18px rgba(45,106,79,.30);
+  margin-top:6px;user-select:none;-webkit-user-select:none;
+}
+.btn-go:active{transform:scale(.97);}
+.btn-stop{background:linear-gradient(135deg,#c05621,#e76f51);box-shadow:0 5px 18px rgba(231,111,81,.32);}
+
+/* 結果コピペエリア */
+.copy-area{background:#fff;border:2px solid #40916c;border-radius:16px;padding:16px;margin-bottom:12px;}
+.copy-title{font-size:14px;font-weight:900;color:#1b4332;margin-bottom:4px;}
+.copy-sub{font-size:11px;color:#6b8f71;margin-bottom:12px;line-height:1.6;}
+.copy-box{
+  width:100%;background:#f4faf5;border:1.5px solid #40916c;
+  border-radius:11px;font-size:13px;
+  font-family:'Courier New',Courier,monospace;
+  padding:12px;color:#1a2e1e;resize:none;
+  -webkit-user-select:text;user-select:text;
+  line-height:1.7;
+}
+.btn-copy{
+  width:100%;padding:15px;background:#0077b6;
+  color:#fff;border:none;border-radius:11px;
+  font-size:16px;font-weight:900;font-family:inherit;
+  cursor:pointer;margin-top:8px;letter-spacing:.04em;
+}
+.btn-copy:active{opacity:.85;}
+.copy-ok{
+  text-align:center;padding:10px;
+  font-size:13px;font-weight:900;color:#1b7a3e;
+  margin-top:8px;background:#d4edda;border-radius:9px;
+}
+
+/* 記録カード */
+.rec-card{
+  background:#fff;border:1px solid #c8e6c9;border-radius:14px;
+  padding:13px 15px;margin-bottom:9px;position:relative;
+  box-shadow:0 2px 8px rgba(45,106,79,.07);
+  animation:fadeIn .2s ease;
+}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:translateY(0);}}
+.rec-date{font-size:11px;color:#40916c;font-weight:700;margin-bottom:4px;letter-spacing:.04em;}
+.rec-main{font-size:15px;font-weight:700;color:#1a2e1e;margin-bottom:3px;}
+.rec-sub{font-size:12px;color:#6b8f71;line-height:1.6;}
+.rec-hours{
+  position:absolute;top:13px;right:13px;
+  font-size:20px;font-weight:900;color:#2d6a4f;
+  font-variant-numeric:tabular-nums;
+}
+.rec-del{
+  position:absolute;bottom:10px;right:12px;
+  background:none;border:none;color:#c8e6c9;
+  font-size:15px;cursor:pointer;padding:4px;
+}
+.rec-del:active{color:#c0392b;}
+.empty{text-align:center;color:#a5c8b0;font-size:13px;padding:32px;}
+
+/* マスタ */
+.chip-list{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px;min-height:30px;}
+.chip{
+  background:#d8f3dc;color:#2d6a4f;padding:7px 12px;
+  border-radius:18px;font-size:13px;font-weight:700;
+  display:flex;align-items:center;gap:6px;
+}
+.chip-del{
+  background:#c0392b;color:#fff;border:none;
+  border-radius:8px;font-size:12px;font-weight:900;
+  padding:2px 8px;cursor:pointer;line-height:1;
+  min-width:24px;min-height:24px;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.add-row{display:flex;gap:8px;}
+.add-row .form-input{flex:1;}
+.btn-add{
+  padding:12px 16px;background:#2d6a4f;color:#fff;
+  border:none;border-radius:11px;font-size:15px;
+  font-weight:900;cursor:pointer;font-family:inherit;white-space:nowrap;
+}
+.btn-add:active{background:#1b4332;}
+
+/* トースト */
+.toast{
+  position:fixed;bottom:24px;left:50%;
+  transform:translateX(-50%) translateY(100px);
+  background:#1b4332;border:1px solid #52b788;
+  color:#fff;padding:12px 22px;border-radius:28px;
+  font-size:14px;font-weight:700;z-index:999;
+  transition:transform .3s;white-space:nowrap;pointer-events:none;
+}
+.toast.show{transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-title">🌾 <span>田んぼ</span>記録</div>
+  <div class="hdr-clock" id="clock">--:--:--</div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="goPage('rec')">⏱ 記録</div>
+  <div class="tab" onclick="goPage('log')">📋 一覧</div>
+  <div class="tab" onclick="goPage('master')">⚙️ マスタ</div>
+</div>
+
+<!-- ══ 記録 ══ -->
+<div class="page active" id="page-rec">
+  <div class="card">
+    <div class="card-title">タイムレコーダー</div>
+
+    <!-- 大時計 -->
+    <span class="big-clock" id="bigClock">00:00:00</span>
+    <div class="timer-label" id="timerLabel">待　機　中</div>
+
+    <!-- 記録中バー -->
+    <div class="timer-info hidden" id="timerInfo">
+      <div class="pulse"></div>
+      <span id="timerInfoText">記録中...</span>
+    </div>
+
+    <!-- 作業名 -->
+    <div class="mb">
+      <label class="form-label">🔧 作業名</label>
+      <div class="sel-wrap">
+        <select class="form-input" id="selTask">
+          <option value="">選択してください</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 場所 -->
+    <div class="mb">
+      <label class="form-label">📍 場所・圃場</label>
+      <div class="sel-wrap">
+        <select class="form-input" id="selPlace">
+          <option value="">選択してください</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 作業員 -->
+    <div class="mb">
+      <label class="form-label">👥 作業員（タップして選択）</label>
+      <div class="worker-grid" id="workerGrid"></div>
+      <div class="sel-info" id="selInfo">選択なし</div>
+    </div>
+
+    <!-- 備考 -->
+    <div class="mb">
+      <label class="form-label">📝 備考・メモ</label>
+      <input class="form-input" type="text" id="inpMemo"
+        placeholder="品種・枚数・特記事項など（任意）" maxlength="80">
+    </div>
+
+    <!-- 開始・終了ボタン -->
+    <button class="btn-go" id="btnMain">▶ 開　始</button>
+  </div>
+</div>
+
+<!-- ══ 一覧 ══ -->
+<div class="page" id="page-log">
+
+  <!-- コピペエリア -->
+  <div class="copy-area" id="copyArea">
+    <div class="copy-title">📋 スプレッドシートに貼り付け用データ</div>
+    <div class="copy-sub">
+      ② スプレッドシートを開く　③ セルをタップ →「貼り付け」
+    </div>
+    <textarea class="copy-box" id="copyBox" readonly rows="6"></textarea>
+    <!-- 2つのボタン -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+      <button onclick="doCopy(true)" style="padding:13px 6px;background:#2d6a4f;color:#fff;border:none;border-radius:11px;font-size:13px;font-weight:900;cursor:pointer;line-height:1.3;">
+        📋 項目名あり<br><span style="font-size:10px;opacity:.85;">（初回・1行目から貼る時）</span>
+      </button>
+      <button onclick="doCopy(false)" style="padding:13px 6px;background:#0077b6;color:#fff;border:none;border-radius:11px;font-size:13px;font-weight:900;cursor:pointer;line-height:1.3;">
+        📋 データのみ<br><span style="font-size:10px;opacity:.85;">（2回目以降・続きに貼る時）</span>
+      </button>
+    </div>
+    <div class="copy-ok hidden" id="copyOk">✅ コピーしました！スプレッドシートに貼り付けてください</div>
+  </div>
+
+  <!-- 記録一覧 -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+    <div style="font-size:12px;font-weight:900;color:#2d6a4f;letter-spacing:.08em;">📋 記録一覧</div>
+    <button onclick="clearAll()" style="background:#c0392b;color:#fff;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:900;cursor:pointer;font-family:inherit;">🗑 全削除</button>
+  </div>
+  <div id="recList"><div class="empty">まだ記録がありません</div></div>
+</div>
+
+<!-- ══ マスタ ══ -->
+<div class="page" id="page-master">
+  <div class="card">
+    <div class="card-title">👥 作業員（保存されます）</div>
+    <div class="chip-list" id="chipWorker"></div>
+    <div class="add-row">
+      <input class="form-input" type="text" id="addWorker" placeholder="名前を入力（例：野副、Ahmad）">
+      <button class="btn-add" id="btnAddWorker">追加</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🔧 作業名（保存されます）</div>
+    <div class="chip-list" id="chipTask"></div>
+    <div class="add-row">
+      <input class="form-input" type="text" id="addTask" placeholder="例：田植え、種蒔きなど">
+      <button class="btn-add" id="btnAddTask">追加</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">📍 場所・圃場（保存されます）</div>
+    <div class="chip-list" id="chipPlace"></div>
+    <div class="add-row">
+      <input class="form-input" type="text" id="addPlace" placeholder="例：A圃場、神戸ハウスなど">
+      <button class="btn-add" id="btnAddPlace">追加</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ════════════════════════════════════════
+//  保存キー
+// ════════════════════════════════════════
+const KEY = 'tanbo_v4';
+
+// デフォルト値
+const DEFAULT = {
+  workers: ['野副','Ahmad','Siti','Budi','田中'],
+  tasks:   ['田植え','種蒔き','耕起','除草剤散布','水管理','施肥','草刈り','苗出し','収穫'],
+  places:  ['A圃場','B圃場','C圃場','苗代','倉庫'],
+  records: []
+};
+
+let S = JSON.parse(JSON.stringify(DEFAULT)); // state
+let selWorkers = [];   // 選択中の作業員
+let running = false;
+let startTime = null;
+let tick = null;
+
+// ════════════════════════════════════════
+//  保存・読込（マスタは必ず保存）
+// ════════════════════════════════════════
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(S));
+  } catch(e) {
+    toast('⚠️ 保存できませんでした');
+  }
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return; // 初回はデフォルト
+    const d = JSON.parse(raw);
+    // マスタは必ず復元（空でも上書きしない）
+    if (Array.isArray(d.workers) && d.workers.length) S.workers = d.workers;
+    if (Array.isArray(d.tasks)   && d.tasks.length)   S.tasks   = d.tasks;
+    if (Array.isArray(d.places)  && d.places.length)  S.places  = d.places;
+    if (Array.isArray(d.records))                      S.records = d.records;
+  } catch(e) {
+    // 読込失敗時はデフォルトのまま
+  }
+}
+
+// ════════════════════════════════════════
+//  タブ切替
+// ════════════════════════════════════════
+function goPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  const idx = ['rec','log','master'].indexOf(name);
+  document.querySelectorAll('.tab')[idx].classList.add('active');
+  if (name === 'log')    { buildCopyText(); renderList(); }
+  if (name === 'master') renderMaster();
+}
+
+// ════════════════════════════════════════
+//  セレクト更新
+// ════════════════════════════════════════
+function fillSel(id, arr, ph) {
+  const el = document.getElementById(id);
+  const cur = el.value;
+  el.innerHTML = `<option value="">${ph}</option>`;
+  arr.forEach(v => {
+    const o = document.createElement('option');
+    o.value = o.textContent = v;
+    el.appendChild(o);
+  });
+  if (cur && arr.includes(cur)) el.value = cur;
+}
+
+function refreshAll() {
+  fillSel('selTask',  S.tasks,  '選択してください');
+  fillSel('selPlace', S.places, '選択してください');
+  buildWorkerGrid();
+}
+
+// ════════════════════════════════════════
+//  作業員グリッド
+// ════════════════════════════════════════
+function buildWorkerGrid() {
+  const grid = document.getElementById('workerGrid');
+  grid.innerHTML = '';
+  S.workers.forEach(w => {
+    const chip = document.createElement('div');
+    chip.className = 'wchip' + (selWorkers.includes(w) ? ' sel' : '') + (running ? ' locked' : '');
+    chip.textContent = w;
+    chip.addEventListener('click', () => {
+      if (running) return;
+      const i = selWorkers.indexOf(w);
+      if (i > -1) selWorkers.splice(i, 1);
+      else selWorkers.push(w);
+      buildWorkerGrid();
+      updateSelInfo();
+    });
+    grid.appendChild(chip);
+  });
+}
+
+function updateSelInfo() {
+  const n = selWorkers.length;
+  document.getElementById('selInfo').textContent =
+    n === 0 ? '選択なし' : `${n}名：${selWorkers.join('・')}`;
+}
+
+// ════════════════════════════════════════
+//  時計
+// ════════════════════════════════════════
+function pad(n) { return String(n).padStart(2, '0'); }
+function nowTime() {
+  const d = new Date();
+  return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+}
+function nowDate() {
+  const d = new Date();
+  return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+}
+function elapsed(ms) {
+  const s = Math.floor(ms / 1000);
+  return pad(Math.floor(s/3600)) + ':' + pad(Math.floor((s%3600)/60)) + ':' + pad(s%60);
+}
+setInterval(() => {
+  document.getElementById('clock').textContent = nowTime();
+}, 1000);
+
+// ════════════════════════════════════════
+//  タイマー
+// ════════════════════════════════════════
+document.getElementById('btnMain').addEventListener('click', () => {
+  running ? stopRec() : startRec();
+});
+
+function startRec() {
+  const task  = document.getElementById('selTask').value;
+  const place = document.getElementById('selPlace').value;
+
+  if (!task)               { toast('⚠️ 作業名を選んでください');     return; }
+  if (!place)              { toast('⚠️ 場所・圃場を選んでください'); return; }
+  if (!selWorkers.length)  { toast('⚠️ 作業員を選んでください');     return; }
+
+  running   = true;
+  startTime = new Date();
+
+  // UI変更
+  document.getElementById('bigClock').classList.add('running');
+  document.getElementById('timerLabel').textContent = '記　録　中';
+  document.getElementById('timerLabel').classList.add('running');
+  document.getElementById('btnMain').textContent = '■ 終了・保存';
+  document.getElementById('btnMain').classList.add('btn-stop');
+  document.getElementById('timerInfo').classList.remove('hidden');
+  document.getElementById('timerInfoText').textContent =
+    `${selWorkers.join('・')}（${selWorkers.length}名）　${task}　📍${place}`;
+
+  // 入力ロック
+  document.getElementById('selTask').disabled  = true;
+  document.getElementById('selPlace').disabled = true;
+  document.getElementById('inpMemo').disabled  = true;
+  buildWorkerGrid();
+
+  // カウントアップ
+  tick = setInterval(() => {
+    document.getElementById('bigClock').textContent = elapsed(Date.now() - startTime);
+  }, 1000);
+}
+
+function stopRec() {
+  clearInterval(tick);
+  running = false;
+
+  const endTime  = new Date();
+  const hours    = Math.round((endTime - startTime) / 36000) / 100;
+  const manHours = Math.round(hours * selWorkers.length * 100) / 100;
+
+  const rec = {
+    id:       Date.now(),
+    date:     nowDate(),
+    start:    pad(startTime.getHours()) + ':' + pad(startTime.getMinutes()),
+    end:      pad(endTime.getHours())   + ':' + pad(endTime.getMinutes()),
+    hours,
+    manHours,
+    task:     document.getElementById('selTask').value,
+    place:    document.getElementById('selPlace').value,
+    workers:  [...selWorkers],
+    memo:     document.getElementById('inpMemo').value.trim(),
+  };
+
+  S.records.unshift(rec);
+  save();
+
+  // UIリセット
+  document.getElementById('bigClock').textContent = '00:00:00';
+  document.getElementById('bigClock').classList.remove('running');
+  document.getElementById('timerLabel').textContent = '待　機　中';
+  document.getElementById('timerLabel').classList.remove('running');
+  document.getElementById('btnMain').textContent = '▶ 開　始';
+  document.getElementById('btnMain').classList.remove('btn-stop');
+  document.getElementById('timerInfo').classList.add('hidden');
+  document.getElementById('selTask').disabled  = false;
+  document.getElementById('selPlace').disabled = false;
+  document.getElementById('inpMemo').disabled  = false;
+  document.getElementById('inpMemo').value     = '';
+  selWorkers = [];
+  buildWorkerGrid();
+  updateSelInfo();
+
+  toast(`✅ 保存しました（${rec.hours}h・${rec.workers.length}名）`);
+}
+
+// ════════════════════════════════════════
+//  コピペ用テキスト生成
+// ════════════════════════════════════════
+// ヘッダー定義（1か所で管理）
+const HEADER = '日付\t開始\t終了\t時間(h)\t作業名\t場所\t作業員\t人数\t工数(人h)\tメモ';
+
+function makeDataRows() {
+  return S.records.map(r => {
+    const ws = Array.isArray(r.workers) ? r.workers.join('・') : '';
+    return [
+      r.date, r.start, r.end, r.hours,
+      r.task, r.place || '', ws,
+      Array.isArray(r.workers) ? r.workers.length : 1,
+      r.manHours || '', r.memo || ''
+    ].join('\t');
+  });
+}
+
+function buildCopyText() {
+  const box = document.getElementById('copyBox');
+  if (!S.records.length) {
+    box.value = '記録がありません';
+    return;
+  }
+  const rows = makeDataRows();
+  // 表示はヘッダーあり
+  box.value = [HEADER, ...rows].join('\n');
+  box.rows = Math.min(Math.max(rows.length + 2, 4), 12);
+}
+
+function doCopy(withHeader) {
+  if (!S.records.length) {
+    toast('⚠️ コピーするデータがありません');
+    return;
+  }
+  const rows = makeDataRows();
+  // withHeader=trueなら項目名あり、falseならデータのみ
+  const text = withHeader
+    ? [HEADER, ...rows].join('\n')
+    : rows.join('\n');
+
+  // テキストエリアに反映して選択
+  const box = document.getElementById('copyBox');
+  box.value = text;
+  box.rows = Math.min(Math.max(rows.length + (withHeader?2:1), 4), 12);
+  box.select();
+  box.setSelectionRange(0, 99999);
+
+  const label = withHeader ? '項目名あり' : 'データのみ';
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text)
+      .then(() => showCopyOk(label))
+      .catch(() => {
+        try { document.execCommand('copy'); showCopyOk(label); }
+        catch(e) { toast('長押し→「全選択」→「コピー」してください'); }
+      });
+  } else {
+    try { document.execCommand('copy'); showCopyOk(label); }
+    catch(e) { toast('長押し→「全選択」→「コピー」してください'); }
+  }
+}
+
+function showCopyOk(label='') {
+  const el = document.getElementById('copyOk');
+  el.textContent = '✅ ' + (label ? '【'+label+'】' : '') + ' コピーしました！スプレッドシートに貼り付けてください';
+  el.classList.remove('hidden');
+  setTimeout(() => el.classList.add('hidden'), 5000);
+  toast('✅ コピーしました！');
+}
+
+// ════════════════════════════════════════
+//  一覧
+// ════════════════════════════════════════
+function renderList() {
+  const el = document.getElementById('recList');
+  if (!S.records.length) {
+    el.innerHTML = '<div class="empty">まだ記録がありません</div>';
+    return;
+  }
+  el.innerHTML = S.records.map(r => {
+    const ws = Array.isArray(r.workers) ? r.workers.join('・') : '';
+    return `
+    <div class="rec-card">
+      <div class="rec-date">${r.date}　${r.start} 〜 ${r.end}</div>
+      <div class="rec-main">${r.task}　📍${r.place || ''}</div>
+      <div class="rec-sub">
+        👥 ${ws}（${Array.isArray(r.workers)?r.workers.length:1}名）　工数 ${r.manHours || ''}人h
+        ${r.memo ? '<br>📝 ' + r.memo : ''}
+      </div>
+      <div class="rec-hours">${r.hours}h</div>
+      <button class="rec-del" data-id="${r.id}">🗑</button>
+    </div>`;
+  }).join('');
+
+  // 削除ボタン
+  el.querySelectorAll('.rec-del').forEach(btn => {
+    btn.addEventListener('click', () => {
+      S.records = S.records.filter(r => r.id !== parseInt(btn.dataset.id));
+      save();
+      buildCopyText();
+      renderList();
+      toast('🗑 削除しました');
+    });
+  });
+}
+
+function clearAll() {
+  if (!S.records.length) { toast('記録がありません'); return; }
+  if (!confirm('全記録を削除しますか？')) return;
+  S.records = [];
+  save();
+  buildCopyText();
+  renderList();
+  toast('🗑 全削除しました');
+}
+
+// ════════════════════════════════════════
+//  マスタ（登録・削除・保存）
+// ════════════════════════════════════════
+function renderMaster() {
+  renderChips('workers', 'chipWorker');
+  renderChips('tasks',   'chipTask');
+  renderChips('places',  'chipPlace');
+}
+
+function renderChips(key, elId) {
+  const el = document.getElementById(elId);
+  el.innerHTML = '';
+  S[key].forEach((v, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    chip.appendChild(document.createTextNode(v));
+    const del = document.createElement('button');
+    del.className = 'chip-del';
+    del.textContent = '✕';
+    del.type = 'button';
+    del.addEventListener('click', e => {
+      e.stopPropagation();
+      S[key].splice(i, 1);
+      selWorkers = selWorkers.filter(w => w !== v); // 選択中から除外
+      save();        // ← 削除後も即保存
+      refreshAll();
+      renderMaster();
+      toast('🗑 削除して保存しました');
+    });
+    chip.appendChild(del);
+    el.appendChild(chip);
+  });
+}
+
+function addItem(key, inputId) {
+  const input = document.getElementById(inputId);
+  const val   = input.value.trim();
+  if (!val) { toast('⚠️ 名前を入力してください'); return; }
+  if (S[key].includes(val)) { toast('既に登録済みです'); return; }
+  S[key].push(val);
+  save();        // ← 追加後も即保存
+  refreshAll();
+  renderMaster();
+  input.value = '';
+  toast('✅ 追加して保存しました');
+}
+
+// ボタンとEnterキー
+document.getElementById('btnAddWorker').addEventListener('click', () => addItem('workers','addWorker'));
+document.getElementById('btnAddTask').addEventListener('click',   () => addItem('tasks',  'addTask'));
+document.getElementById('btnAddPlace').addEventListener('click',  () => addItem('places', 'addPlace'));
+['addWorker','addTask','addPlace'].forEach((id, i) => {
+  const keys = ['workers','tasks','places'];
+  document.getElementById(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') addItem(keys[i], id);
+  });
+});
+
+// ════════════════════════════════════════
+//  トースト
+// ════════════════════════════════════════
+let toastTimer = null;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// ════════════════════════════════════════
+//  起動（マスタを読み込んでから表示）
+// ════════════════════════════════════════
+load();
+refreshAll();
+updateSelInfo();
+</script>
+</body>
+</html>
